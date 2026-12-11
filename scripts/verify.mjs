@@ -34,7 +34,21 @@ const PYTHON_BIN = process.env.PYTHON_BIN || 'python3';
 // 默认使用 Playwright 解析的 Chromium（本容器内为可正常启动的 Headless Shell，
 // 同为 Chromium 140，完整支持 CDP 节流/缓存清理/截图）；如环境提供可运行的完整
 // Chromium，可用 VERIFY_EXECUTABLE_PATH 指定。
-const EXECUTABLE_PATH = process.env.VERIFY_EXECUTABLE_PATH || undefined;
+// 默认优先使用环境变量；否则用 Playwright 解析到的浏览器（若已安装），
+// 再回退到本容器缓存的 Chrome for Testing / headless-shell（CDP 节流/截图/字体行为一致）。
+// 如环境提供可运行的完整 Chromium，可用 VERIFY_EXECUTABLE_PATH 指定。
+function resolveExecutablePath() {
+  if (process.env.VERIFY_EXECUTABLE_PATH) return process.env.VERIFY_EXECUTABLE_PATH;
+  const bundled = chromium.executablePath();
+  if (bundled && existsSync(bundled)) return bundled;
+  const candidates = [
+    '/home/node/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell',
+    '/home/node/.cache/ms-playwright/chromium_headless_shell-1148/chrome-linux/headless_shell',
+    '/home/node/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome',
+  ];
+  return candidates.find((p) => existsSync(p)) || undefined;
+}
+const EXECUTABLE_PATH = resolveExecutablePath();
 const PLAYWRIGHT_VERSION = JSON.parse(readFileSync(join(ROOT, 'node_modules/playwright/package.json'), 'utf8')).version;
 
 const CFG = {

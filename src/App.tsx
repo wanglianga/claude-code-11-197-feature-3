@@ -1,10 +1,36 @@
+import { useEffect, useState } from 'react';
 import { PROOFS } from './domain';
 import { useBatchProof } from './hooks/useBatchProof';
 import { ProofCard } from './components/ProofCard';
 import { RecordTable } from './components/RecordTable';
 import { TelemetryPanel } from './components/TelemetryPanel';
+import { OverwidthBatch } from './components/OverwidthBatch';
+
+/**
+ * 轻量哈希路由：
+ *   #/overwidth  → 120 牌窄板 24px 超宽名单（本题新增制版功能，独立测量计数）
+ *   其余（默认 /）→ 三块牌批次校样签认台（既有主任务，verify.mjs 场景不变）
+ * 不引入路由依赖；两个视图互不复用测量路径，保证窄板检查的 measureText 计数干净。
+ */
+function useHashRoute(): string {
+  const [hash, setHash] = useState<string>(() => window.location.hash);
+  useEffect(() => {
+    const onChange = () => setHash(window.location.hash);
+    window.addEventListener('hashchange', onChange);
+    return () => window.removeEventListener('hashchange', onChange);
+  }, []);
+  return hash;
+}
 
 export default function App() {
+  const hash = useHashRoute();
+  if (hash.startsWith('#/overwidth')) {
+    return <OverwidthBatch />;
+  }
+  return <ProofReviewApp />;
+}
+
+function ProofReviewApp() {
   const {
     cards,
     records,
@@ -28,6 +54,9 @@ export default function App() {
           <p className="subtitle">
             印制班批次 <strong>BATCH-197</strong> · P01 A 版入口 · P02 B 版换乘通道 · P03 B 版服务柜台
           </p>
+          <a className="overwidth-nav-link" href="#/overwidth" data-nav-overwidth="true">
+            进入窄板 120 牌 · 24px 超宽名单（制版） →
+          </a>
         </div>
         <div className={`batch-progress ${complete ? 'is-complete' : ''}`}>
           <output id="complete" data-complete={complete ? 'true' : 'false'} aria-live="polite">
